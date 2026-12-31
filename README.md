@@ -14,6 +14,8 @@
 - **命令鉴权**：远程命令必须带 token；状态用 retain，平台一打开就是最新值
 - **平台零依赖**：`platform/index.html` 单文件，自己手写 MQTT over WebSocket，不用 CDN，断网也能打开
 
+装机、配网、按键、工艺设置、故障排查的完整步骤见 [docs/使用说明书.md](docs/使用说明书.md)，同目录另有可打印的 `摇青机产品使用说明书_V2.0.docx`。
+
 ## 目录结构
 
 ```
@@ -30,6 +32,7 @@ yaoqing-iot/
 │   ├─ mosquitto/mosquitto.conf
 │   └─ nginx/default.conf
 ├─ docs/
+│   ├─ 使用说明书.md             面向使用者的完整操作手册（含打印版 .docx）
 │   ├─ 硬件与接线.md             BOM、引脚表、接线要点
 │   ├─ 通信协议.md               MQTT 主题与 JSON 字段
 │   └─ 部署指南.md               三种用法、自建服务、排障
