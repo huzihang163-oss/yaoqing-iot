@@ -1,0 +1,10 @@
+# 统一换行，避免 Windows 提交 CRLF 让别人 diff 全是噪声
+* text=auto eol=lf
+*.ino text eol=lf
+*.md text eol=lf
+*.yml text eol=lf
+*.conf text eol=lf
+*.html text eol=lf
+*.png binary
+*.jpg binary
+*.pdf binary

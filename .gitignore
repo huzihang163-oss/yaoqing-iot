@@ -1,0 +1,27 @@
+# 编译产物
+build/
+*.bin
+*.elf
+*.map
+firmware/**/build/
+
+# 依赖（本项目前端零依赖，仅防误提交）
+node_modules/
+
+# 编辑器
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+
+# 本地私有配置（别把真实 WiFi 密码和 token 传上去）
+secrets.h
+deploy/mosquitto/passwd
+deploy/mosquitto/data/
+deploy/mosquitto/log/
+
+# 日志与临时文件
+*.log
+*.tmp
+~$*

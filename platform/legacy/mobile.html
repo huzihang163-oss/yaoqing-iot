@@ -1,0 +1,1140 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>乌龙茶摇青物联智控系统 - 完整移动版</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css">
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.8/dist/chart.umd.min.js"></script>
+    <style>
+        :root {
+            --jade-dark:   #0d231a;
+            --jade-mid:    #163e2d;
+            --jade-light:  #205a42;
+            --jade-bright: #2d825f;
+            --jade-pale:   #a3dbbe;
+            --jade-ghost:  #f0f7f3;
+            --amber:       #b37d22;
+            --amber-light: #dfa337;
+            --cream:       #f9f7f2;
+            --cream-dark:  #e3dac9;
+            --ink:         #1a1f1c;
+            --ink-soft:    #404a44;
+            --ink-muted:   #7d8c83;
+            --card-bg:     #ffffff;
+            --shadow-sm:   0 2px 8px rgba(13,35,26,0.04);
+            --shadow-md:   0 6px 16px rgba(13,35,26,0.08);
+            --radius:      12px;
+            --radius-sm:   8px;
+            --navbar-h:    60px;
+            --tabbar-h:    65px;
+        }
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body {
+            background: var(--cream);
+            font-family: 'Noto Sans SC', sans-serif;
+            margin: 0;
+            padding-top: var(--navbar-h);
+            padding-bottom: var(--tabbar-h);
+            color: var(--ink);
+        }
+        .login-overlay {
+            position: fixed; inset: 0;
+            background: radial-gradient(circle at top right, #e3ede6 0%, var(--cream) 100%);
+            z-index: 10000; display: flex; align-items: center; justify-content: center;
+            padding: 20px;
+            transition: opacity 0.4s ease, visibility 0.4s ease;
+        }
+        .login-overlay.fade-out { opacity: 0; visibility: hidden; pointer-events: none; }
+        .login-card {
+            background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(20px);
+            border: 1px solid rgba(32, 90, 66, 0.12); border-radius: 20px;
+            width: 100%; max-width: 360px; padding: 24px; box-shadow: var(--shadow-md);
+            text-align: center;
+        }
+        .login-brand .brand-icon {
+            width: 48px; height: 48px; background: var(--jade-dark); color: #fff;
+            border-radius: 12px; display: inline-flex; align-items: center; justify-content: center;
+            font-size: 1.5rem; margin-bottom: 12px;
+        }
+        .login-brand h2 { font-size: 1.2rem; font-weight: 700; color: var(--jade-dark); margin-bottom: 24px; }
+        .form-control-custom {
+            background: #fff; border: 1.5px solid var(--cream-dark); border-radius: var(--radius-sm);
+            padding: 10px 14px; font-size: 0.9rem; transition: all 0.2s;
+        }
+        .form-control-custom:focus { border-color: var(--jade-bright); box-shadow: 0 0 0 3px rgba(45, 130, 95, 0.1); outline: none; }
+        .btn-login {
+            background: var(--jade-mid); color: #fff; border: none; border-radius: var(--radius-sm);
+            padding: 11px; font-size: 0.95rem; font-weight: 500;
+        }
+        .navbar {
+            background: linear-gradient(90deg, var(--jade-dark) 0%, var(--jade-mid) 100%);
+            height: var(--navbar-h); position: fixed; top: 0; left: 0; right: 0; z-index: 200;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.08); padding: 0 14px; display: flex; align-items: center; justify-content: space-between;
+        }
+        .navbar-brand { display: flex; align-items: center; gap: 8px; color: #fff !important; text-decoration: none; }
+        .navbar-brand .brand-icon { width: 28px; height: 28px; background: var(--jade-bright); border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 1rem; }
+        .navbar-brand span { font-size: 0.95rem; letter-spacing: 0.02em; font-weight: bold; }
+        .nav-icons { display: flex; align-items: center; gap: 8px; }
+        .nav-icon-btn {
+            height: 32px; padding: 0 10px; border-radius: 6px; border: none; background: rgba(255,255,255,0.08);
+            color: rgba(255,255,255,0.9); font-size: 0.75rem; display: flex; align-items: center; gap: 4px;
+        }
+        .bottom-tabbar {
+            position: fixed; bottom: 0; left: 0; right: 0; height: var(--tabbar-h);
+            background: #112d22; z-index: 200; display: flex; justify-content: space-around;
+            align-items: center; box-shadow: 0 -2px 10px rgba(0,0,0,0.1); padding-bottom: calc(env(safe-area-inset-bottom) / 2);
+        }
+        .tabbar-item {
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            color: rgba(255,255,255,0.6); font-size: 0.72rem; text-decoration: none; width: 33.3%; height: 100%; gap: 3px;
+        }
+        .tabbar-item i { font-size: 1.2rem; }
+        .tabbar-item.active { color: var(--jade-pale); font-weight: bold; }
+        
+        .main-content { padding: 14px; min-height: calc(100vh - var(--navbar-h) - var(--tabbar-h)); }
+        .tab-pane { display: none; }
+        .tab-pane.active { display: block; }
+        .content-card {
+            background: var(--card-bg); border-radius: var(--radius); box-shadow: var(--shadow-sm);
+            padding: 16px; margin-bottom: 14px; border: 1px solid rgba(13,35,26,0.04);
+        }
+        .card-header-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; padding-bottom: 8px; border-bottom: 1px solid rgba(13,35,26,0.06); }
+        .card-title-text { font-size: 0.95rem; font-weight: 700; color: var(--jade-dark); display: flex; align-items: center; gap: 8px; }
+        
+        .console-btn { padding: 10px; font-weight: bold; font-size: 0.85rem; border-radius: var(--radius-sm); border: none; display: flex; align-items: center; justify-content: center; gap: 6px; color: #fff; }
+        .btn-start { background: #198754; }
+        .btn-pause { background: #ffc107; color: #000; }
+        .btn-stop { background: #6c757d; }
+        .btn-emergency { background: #dc3545; animation: pulse 2s infinite; }
+        @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(220,53,69,0.5); } 70% { box-shadow: 0 0 0 6px rgba(220,53,69,0); } 100% { box-shadow: 0 0 0 0 rgba(220,53,69,0); } }
+        
+        .status-panel, .craft-info-panel, .log-console-panel { background: var(--cream); border-radius: var(--radius-sm); padding: 12px; border: 1px solid var(--cream-dark); }
+        .log-console-panel { background: #0c1a13; color: #4ade80; font-family: 'JetBrains Mono', monospace; font-size: 0.75rem; height: 110px; overflow-y: auto; }
+        .chart-container-wrapper { position: relative; height: 200px; width: 100%; }
+        .tea-select { padding: 8px; border-radius: var(--radius-sm); border: 1.5px solid var(--cream-dark); background: #fff; font-size: 0.8rem; outline: none; }
+        .search-input-group input { width: 100%; padding: 8px 12px 8px 36px; font-size: 0.82rem; border-radius: var(--radius-sm); border: 1.5px solid var(--cream-dark); outline: none; }
+        .search-input-group i { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--ink-muted); }
+        .quick-tag-container { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+        .quick-tag { font-size: 0.7rem; padding: 4px 10px; border-radius: 20px; background: #fff; border: 1px solid var(--cream-dark); color: var(--ink-soft); }
+        .quick-tag.active { background: var(--jade-mid); color: #fff; border-color: var(--jade-mid); }
+        .craft-scroll-list { max-height: 200px; overflow-y: auto; border: 1.5px solid var(--cream-dark); border-radius: var(--radius-sm); }
+        .craft-list-item { display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; border-bottom: 1px solid var(--cream-dark); font-size: 0.8rem; }
+        
+        .table-responsive-wrapper { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+        .btn-dispatch {
+            background: linear-gradient(135deg, var(--amber) 0%, var(--amber-light) 100%);
+            color: #fff; border: none; border-radius: var(--radius-sm); padding: 10px;
+            font-size: 0.85rem; font-weight: 700; width: 100%;
+        }
+        .btn-dispatch:disabled { opacity: 0.4; }
+    </style>
+</head>
+<body>
+
+    <!-- 登录遮罩 -->
+    <div class="login-overlay" id="loginOverlay">
+        <div class="login-card">
+            <div class="login-brand">
+                <div class="brand-icon"><i class="bi bi-cpu-fill"></i></div>
+                <h2>乌龙茶摇青物联智控系统</h2>
+            </div>
+            <form onsubmit="handleLogin(event)">
+                <div class="mb-2 text-start">
+                    <label class="form-label small fw-bold">账号</label>
+                    <input type="text" class="form-control form-control-custom" id="loginUser" required placeholder="请输入操作账号">
+                </div>
+                <div class="mb-3 text-start">
+                    <label class="form-label small fw-bold">密码</label>
+                    <input type="password" class="form-control form-control-custom" id="loginPass" required placeholder="请输入授权密码">
+                </div>
+                <button type="submit" class="btn btn-login w-100 fw-bold">登 录</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- 顶部标题栏 -->
+    <nav class="navbar">
+        <a class="navbar-brand" href="#">
+            <div class="brand-icon"><i class="bi bi-cpu-fill"></i></div>
+            <span>乌龙茶摇青物联智控</span>
+        </a>
+        <div class="nav-icons">
+            <button class="nav-icon-btn text-danger bg-dark" onclick="handleLogout()"><i class="bi bi-box-arrow-right"></i></button>
+        </div>
+    </nav>
+
+    <!-- 手机端底部导航栏 -->
+    <div class="bottom-tabbar">
+        <a href="#" class="tabbar-item active" id="menu-monitor" onclick="switchTab('tab-monitor')">
+            <i class="bi bi-grid-3x3-gap-fill"></i><span>监控大屏</span>
+        </a>
+        <a href="#" class="tabbar-item" id="menu-config" onclick="switchTab('tab-config')">
+            <i class="bi bi-journals"></i><span>工艺配置</span>
+        </a>
+        <a href="#" class="tabbar-item" id="menu-history" onclick="switchTab('tab-history')">
+            <i class="bi bi-clock-history"></i><span>历史追溯</span>
+        </a>
+    </div>
+
+    <!-- 主体内容区 -->
+    <div class="main-content">
+
+        <!-- ========== 选项卡 1: 监控大屏 ========== -->
+        <div class="tab-pane active" id="tab-monitor">
+            <div class="alert alert-warning border-warning d-flex align-items-center justify-content-between p-2 mb-3 shadow-sm" id="connectionBanner" style="font-size: 0.75rem;">
+                <div class="d-flex align-items-center">
+                    <i class="bi bi-exclamation-triangle-fill fs-5 me-2" id="connIcon"></i>
+                    <span id="connText">正在检测ESP32连接状态...</span>
+                </div>
+            </div>
+
+            <div class="row g-2 mb-3">
+                <div class="col-6">
+                    <div class="content-card p-2 mb-0 h-100">
+                        <div class="text-muted small fw-bold" style="font-size:0.7rem;">温区实测温度</div>
+                        <h4 class="mt-1 mb-0" id="dashCurrentTemp" style="color:#2d825f;font-family:'JetBrains Mono',monospace;font-weight:700;">-- <span style="font-size:0.8rem;">℃</span></h4>
+                        <div class="text-muted" style="font-size:0.65rem;font-family:'JetBrains Mono',monospace;" id="dashCurrentHum">湿度 -- %</div>
+                    </div>
+                </div>
+                <div class="col-6">
+                    <div class="content-card p-2 mb-0 h-100">
+                        <div class="text-muted small fw-bold" style="font-size:0.7rem;">电机实测转速</div>
+                        <h4 class="mt-1 mb-0" id="dashCurrentSpeed" style="color:#0d6efd;font-family:'JetBrains Mono',monospace;font-weight:700;">-- <span style="font-size:0.8rem;">RPM</span></h4>
+                    </div>
+                </div>
+                <div class="col-6">
+                    <div class="content-card p-2 mb-0 h-100">
+                        <div class="text-muted small fw-bold" style="font-size:0.7rem;">阶段运行历时</div>
+                        <h4 class="mt-1 mb-0" id="dashElapsed" style="color:#b37d22;font-family:'JetBrains Mono',monospace;font-weight:700;">-- <span style="font-size:0.8rem;">MIN</span></h4>
+                    </div>
+                </div>
+                <div class="col-6">
+                    <div class="content-card p-2 mb-0 h-100 d-flex flex-column justify-content-center" id="networkCard">
+                        <div class="text-muted small fw-bold" style="font-size:0.7rem;">物联网络状态</div>
+                        <div class="mt-1"><span class="badge bg-danger p-1" id="dashNetworkStatus" style="font-size:0.65rem;">离线</span></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 核心控制台 -->
+            <div class="content-card">
+                <div class="card-header-row"><div class="card-title-text"><i class="bi bi-sliders2-vertical"></i> 物联设备核心控制台</div></div>
+                <div class="row g-2 mb-3">
+                    <div class="col-4"><button class="console-btn btn-start w-100" onclick="clickConsoleBtn('启动摇青')"><i class="bi bi-play-fill"></i> 启动</button></div>
+                    <div class="col-4"><button class="console-btn btn-pause w-100" onclick="clickConsoleBtn('暂停运行')"><i class="bi bi-pause-fill"></i> 暂停</button></div>
+                    <div class="col-4"><button class="console-btn btn-stop w-100" onclick="clickConsoleBtn('停止复位')"><i class="bi bi-stop-fill"></i> 停止</button></div>
+                    <div class="col-12"><button class="console-btn btn-emergency w-100" onclick="clickConsoleBtn('紧急制动')"><i class="bi bi-lightning-fill"></i> 紧急制动</button></div>
+                </div>
+                <div class="border-top pt-2">
+                    <!-- 温度调节：范围 20 - 40 ℃ -->
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold d-flex justify-content-between mb-1" style="font-size:0.75rem;">
+                            <span>设定目标均温 (20-40 ℃)</span><span id="sliderTempTarget" class="text-success fw-bold">30.0 ℃</span>
+                        </label>
+                        <input type="range" class="form-range" min="20" max="40" value="30" step="0.5" id="ctrlTempRange"
+                            oninput="updateConsoleSliderValue('temp', this.value)"
+                            onmouseup="sendSliderDataToEsp32('temp', this.value)"
+                            onbuttonup="sendSliderDataToEsp32('temp', this.value)"
+                            ontouchend="sendSliderDataToEsp32('temp', this.value)">
+                    </div>
+                    <!-- 电机轴速调节：加减号按键控制，范围限制在 20 - 35 RPM -->
+                    <div>
+                        <label class="form-label small fw-bold d-flex justify-content-between mb-1" style="font-size:0.75rem;">
+                            <span>设定目标轴速 (20-35 RPM)</span>
+                            <span id="sliderSpeedTarget" class="text-warning fw-bold">30 RPM</span>
+                        </label>
+                        <div class="d-flex align-items-center justify-content-between bg-light p-2 rounded border">
+                            <button type="button" class="btn btn-outline-danger btn-sm fw-bold px-3" onclick="changeSpeed(-1)" style="font-size:1.1rem; line-height:1;">-</button>
+                            <div class="text-center">
+                                <span id="speedDisplayValue" class="fw-bold fs-5 text-dark">30</span>
+                                <span class="small text-muted ms-1">RPM</span>
+                            </div>
+                            <button type="button" class="btn btn-outline-success btn-sm fw-bold px-3" onclick="changeSpeed(1)" style="font-size:1.1rem; line-height:1;">+</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 实时图表 -->
+            <div class="content-card">
+                <div class="card-header-row"><div class="card-title-text"><i class="bi bi-graph-up-dashed"></i> 实时物理脉冲动态曲线</div></div>
+                <div class="chart-container-wrapper"><canvas id="realtimeMonitorChart"></canvas></div>
+            </div>
+        </div>
+
+        <!-- ========== 选项卡 2: 工艺配置 ========== -->
+        <div class="tab-pane" id="tab-config">
+            <!-- 大师非遗工艺总库 -->
+            <div class="content-card">
+                <div class="card-header-row"><div class="card-title-text"><i class="bi bi-database-fill-gear"></i> 摇青工艺模板库 (共103条)</div></div>
+                <div class="search-input-group mb-2 position-relative">
+                    <i class="bi bi-search"></i>
+                    <input type="text" id="recipeSearchInput" placeholder="输入关键字检索，如：佛手、肉桂..." oninput="filterMasterRecipes()">
+                </div>
+                <div class="quick-tag-container" id="tagGroup">
+                    <div class="quick-tag active" onclick="changeTagMobile('all', this)">全部</div>
+                    <div class="quick-tag" onclick="changeTagMobile('locked', this)">系统预设</div>
+                    <div class="quick-tag" onclick="changeTagMobile('unlocked', this)">可编辑</div>
+                </div>
+                <div class="craft-scroll-list" id="masterRecipeListContainer"></div>
+            </div>
+
+            <!-- 智能化因子匹配区 -->
+            <div class="content-card">
+                <div class="card-header-row"><div class="card-title-text"><i class="bi bi-node-plus"></i> 智能化因子流派匹配</div></div>
+                <div class="d-flex flex-column gap-2 mb-2">
+                    <select class="tea-select w-100" id="cascVar" onchange="onVarietyCascadeChange()">
+                        <option value="">- 乌龙品种 -</option>
+                        <option value="武夷肉桂">武夷肉桂</option>
+                        <option value="闽北水仙">闽北水仙</option>
+                        <option value="大红袍">大红袍</option>
+                        <option value="铁罗汉">铁罗汉</option>
+                        <option value="凤凰单丛">凤凰单丛</option>
+                        <option value="安溪铁观音">安溪铁观音</option>
+                        <option value="永春佛手">永春佛手</option>
+                    </select>
+                    <select class="tea-select w-100" id="cascStyle" onchange="runCascadeMatch()"><option value="">- 请先选择品种 -</option></select>
+                    <select class="tea-select w-100" id="cascAroma" onchange="runCascadeMatch()"><option value="">- 请先选择品种 -</option></select>
+                </div>
+
+                <div class="p-2 rounded mb-2" style="background-color: var(--jade-ghost); border: 1px dashed var(--jade-pale); font-size:0.75rem;">
+                    <div class="fw-bold text-dark mb-1"><i class="bi bi-cloud-sun-fill text-success"></i> 物联环境因子偏置（对冲修正）：</div>
+                    <div class="mb-1">
+                        <select class="tea-select w-100 py-1" id="envAltitude" onchange="runCascadeMatch()">
+                            <option value="mid" selected>外山/半岩平原茶区 (300m-500m)</option>
+                            <option value="high">正岩/高山核心产区 (&gt;800m)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <select class="tea-select w-100 py-1" id="envRain" onchange="runCascadeMatch()">
+                            <option value="dry" selected>晴朗干爽（标准多酚氧化速率）</option>
+                            <option value="humid">连阴多雨（有走水停滞风险）</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="craft-info-panel mb-2" id="activeRecipePanel" style="font-size:0.75rem;">
+                    <span class="text-muted">提示：请选择上方工艺或级联项组装非遗参数。</span>
+                </div>
+
+                <button class="btn-dispatch" id="btnDispatch" onclick="dispatchRecipeToEsp32()" disabled>
+                    <i class="bi bi-cloud-download-fill me-1"></i> <span id="btnDispatchText">请先装载工艺配方</span>
+                </button>
+
+                <div class="small fw-bold mt-2 mb-1 text-secondary" style="font-size:0.7rem;"><i class="bi bi-terminal-fill me-1"></i> 网络回执日志</div>
+                <div class="log-console-panel" id="terminalLogBox">[LOG] 控制中心就绪。</div>
+            </div>
+
+            <!-- 我的专属工艺独立存储模块 -->
+            <div class="content-card">
+                <div class="card-header-row"><div class="card-title-text"><i class="bi bi-folder-symlink-fill"></i> 我的专属工艺（存本机浏览器）</div></div>
+                <div class="p-2 border rounded mb-2" style="background: #fbfdfc;">
+                    <h6 class="fw-bold text-dark small" id="formActionTitle">新建专属自创工艺</h6>
+                    <input type="hidden" id="customEditId" value="">
+                    <div class="mb-1">
+                        <input type="text" class="form-control form-control-custom py-1" id="custName" placeholder="识别名称，如:私房肉桂">
+                    </div>
+                    <div class="row g-1 mb-1">
+                        <div class="col-6">
+                            <select class="tea-select w-100 py-1" id="custTea">
+                                <option value="武夷肉桂">武夷肉桂</option>
+                                <option value="闽北水仙">闽北水仙</option>
+                                <option value="大红袍">大红袍</option>
+                                <option value="安溪铁观音">安溪铁观音</option>
+                                <option value="永春佛手">永春佛手</option>
+                            </select>
+                        </div>
+                        <div class="col-6">
+                            <select class="tea-select w-100 py-1" id="custAroma">
+                                <option value="肉桂皮显香">肉桂皮显香</option>
+                                <option value="兰花香">兰花香</option>
+                                <option value="老丛苔藓香">老丛苔藓香</option>
+                                <option value="香橼雪梨香">香橼雪梨香</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="row g-1 mb-2">
+                        <!-- 输入范围校验限制：温度 20-40，转速 20-35 -->
+                        <div class="col-4"><input type="number" step="0.1" min="20" max="40" class="form-control form-control-custom p-1 text-center" id="custTemp" value="28.0" placeholder="20-40℃"></div>
+                        <div class="col-4"><input type="number" min="20" max="35" class="form-control form-control-custom p-1 text-center" id="custSpeed" value="26" placeholder="20-35RPM"></div>
+                        <div class="col-4"><input type="number" class="form-control form-control-custom p-1 text-center" id="custDuration" value="90" placeholder="MIN"></div>
+                    </div>
+                    <div class="d-flex gap-1">
+                        <button class="btn btn-success text-white fw-bold btn-sm py-1 flex-fill" onclick="saveOrUpdateCustomRecipe()" id="btnSaveCustom">固化保存</button>
+                        <button class="btn btn-secondary btn-sm d-none py-1" id="btnCancelEdit" onclick="resetCustomForm()">取消</button>
+                    </div>
+                </div>
+                <div class="craft-scroll-list" id="customRecipeContainer"></div>
+            </div>
+        </div>
+
+        <!-- ========== 选项卡 3: 历史追溯 ========== -->
+        <div class="tab-pane" id="tab-history">
+            <div class="content-card">
+                <div class="card-header-row flex-column align-items-start gap-2">
+                    <div class="card-title-text"><i class="bi bi-clock-history"></i> 全周期操作日志大数据总库</div>
+                    <div class="d-flex gap-2 w-100">
+                        <button class="btn btn-sm btn-outline-danger flex-fill py-1" onclick="clearHistoryLogs()"><i class="bi bi-trash"></i> 清空</button>
+                        <button class="btn btn-sm btn-outline-success flex-fill py-1" onclick="exportHistoryCSV()"><i class="bi bi-download"></i> 导出完整CSV</button>
+                    </div>
+                </div>
+                <div class="table-responsive-wrapper" style="max-height: 450px; border: 1px solid var(--cream-dark); border-radius: var(--radius-sm);">
+                    <table class="table table-hover align-middle mb-0" style="font-size: 0.75rem; min-width: 750px;">
+                        <thead class="table-light sticky-top">
+                            <tr>
+                                <th>批次序列号</th>
+                                <th>加工对象</th>
+                                <th>工艺装载基础</th>
+                                <th>单次历时</th>
+                                <th>温区均温</th>
+                                <th>轴转速</th>
+                                <th>归档日期/时间</th>
+                                <th>动作类别</th>
+                            </tr>
+                        </thead>
+                        <tbody id="historyTableViewBody">
+                            <tr><td colspan="8" class="text-center text-muted py-4">暂无真实传感器归档数据，请启动或停止设备触发捕获</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 双轴反演历史弹窗 -->
+    <div class="modal fade" id="historyDetailModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered p-3">
+            <div class="modal-content" style="border-radius:14px; overflow:hidden;">
+                <div class="modal-header text-white" style="background: linear-gradient(135deg, var(--jade-dark) 0%, var(--jade-mid) 100%); padding:12px;">
+                    <h6 class="modal-title fw-bold"><i class="bi bi-graph-up-arrows text-warning me-1"></i>全周期物理反演双轴追溯</h6>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body p-2" style="background-color: var(--cream);">
+                    <div class="p-2 bg-white border rounded small mb-2 shadow-sm" style="font-size:0.72rem;">
+                        <div><strong>批次号:</strong> <span id="mdBatchId" class="font-monospace fw-bold text-success">--</span></div>
+                        <div><strong>加工对象:</strong> <span id="mdTeaVariety" class="fw-bold">--</span> | <strong>历时:</strong> <span id="mdDuration" class="fw-bold">--</span></div>
+                        <div class="border-top mt-1 pt-1"><strong>工艺基础:</strong> <span id="mdBasisText">--</span></div>
+                    </div>
+                    <div class="bg-white border rounded p-1 shadow-sm" style="position: relative; height: 240px; width: 100%;">
+                        <canvas id="historyDetailChartCanvas"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+    const ESP32_BASE = 'http://192.168.4.1';
+    let statusPollTimer = null;
+    let dashTempHistory = [];
+    let realtimeChartInstance = null;
+    let isEspConnected = false;
+    let loadedRecipe = null;
+    let lastKnownRunning = false; 
+
+    // 全局当前设定轴速（严格限定在 20 - 35 RPM）
+    let currentTargetSpeed = 30;
+
+    // 【改】最后一次真实读到的状态：所有显示/录制/归档都从这里取，不再自己造数
+    let lastStatus = null;
+    let lastSampleTs = 0;
+
+    // ===== 摇青过程实时数据录制系统 =====
+    const DATA_RECORDINGS_KEY = 'OOLONG_DATA_RECORDINGS';
+    let currentRecordingSamples = [];
+    let recordingIntervalId = null;
+
+    function loadAllRecordings() {
+        try { return JSON.parse(localStorage.getItem(DATA_RECORDINGS_KEY) || '{}'); } catch(e) { return {}; }
+    }
+    function saveRecording(batchId, samples) {
+        let all = loadAllRecordings();
+        all[batchId] = samples;
+        let keys = Object.keys(all);
+        if (keys.length > 50) { keys.slice(0, keys.length - 50).forEach(function(k){ delete all[k]; }); }
+        localStorage.setItem(DATA_RECORDINGS_KEY, JSON.stringify(all));
+    }
+    function startRecording() {
+        currentRecordingSamples = [];
+        if (recordingIntervalId) clearInterval(recordingIntervalId);
+        recordSample(true);
+        recordingIntervalId = setInterval(function(){ recordSample(); }, 10000);
+    }
+    function stopRecording(batchId) {
+        if (recordingIntervalId) { clearInterval(recordingIntervalId); recordingIntervalId = null; }
+        if (batchId && currentRecordingSamples.length > 0) {
+            saveRecording(batchId, currentRecordingSamples);
+        }
+        currentRecordingSamples = [];
+    }
+    function recordSample(force) {
+        if (!lastStatus) return;
+        if (lastStatus.sensorOk === false) return;      // 没读到传感器就不记录，避免存假值
+        if (!force && Date.now() - lastSampleTs < 10000) return;
+        lastSampleTs = Date.now();
+        currentRecordingSamples.push({
+            elapsedMin: Number(lastStatus.elapsedMinutes) || 0,
+            temp: Number(lastStatus.currentTemp),
+            hum: Number(lastStatus.currentHum) || 0,
+            speed: Number(lastStatus.currentSpeed) || 0,
+            timestamp: Date.now()
+        });
+    }
+
+    function handleLogin(event) {
+        event.preventDefault();
+        const user = document.getElementById('loginUser').value.trim();
+        const pass = document.getElementById('loginPass').value;
+        const validUsers = {
+            "admin": "admin123", "operator01": "tea888", "operator02": "tea666",
+            "master_liang": "lyc2026", "master_chen": "ccm2026", "qc_inspector": "qc999",
+            "iot_dev": "plc555", "manager01": "yq777", "expert01": "teaexpert", "visitor": "guest123"
+        };
+        if (validUsers[user] && validUsers[user] === pass) {
+            document.getElementById('loginOverlay').classList.add('fade-out');
+            initVisualBlankCharts();
+            initMasterRecipesData();
+            initCustomRecipesData();
+            initCascadeDataEngine();
+            loadHistoryLogs();
+            startStatusPolling();
+        } else {
+            alert("账号或授权密码错误！");
+        }
+    }
+
+    function handleLogout() {
+        if(confirm("确定退出当前系统登录？")) {
+            clearInterval(statusPollTimer);
+            document.getElementById('loginOverlay').classList.remove('fade-out');
+        }
+    }
+
+    function switchTab(tabId) {
+        document.querySelectorAll('.tab-pane').forEach(function(el) { el.classList.remove('active'); });
+        document.querySelectorAll('.tabbar-item').forEach(function(el) { el.classList.remove('active'); });
+        document.getElementById(tabId).classList.add('active');
+        
+        if(tabId === 'tab-monitor') document.getElementById('menu-monitor').classList.add('active');
+        if(tabId === 'tab-config') document.getElementById('menu-config').classList.add('active');
+        if(tabId === 'tab-history') document.getElementById('menu-history').classList.add('active');
+    }
+
+    // 更新滑动条参数文本（温度）
+    function updateConsoleSliderValue(type, val) {
+        if(type === 'temp') document.getElementById('sliderTempTarget').innerText = parseFloat(val).toFixed(1) + " ℃";
+    }
+
+    // 轴速加减按键控制：限制在 20 - 35 RPM 之间
+    function changeSpeed(delta) {
+        let newSpeed = currentTargetSpeed + delta;
+        if (newSpeed < 20) newSpeed = 20;
+        if (newSpeed > 35) newSpeed = 35;
+        currentTargetSpeed = newSpeed;
+
+        if (document.getElementById('sliderSpeedTarget')) {
+            document.getElementById('sliderSpeedTarget').innerText = currentTargetSpeed + " RPM";
+        }
+        if (document.getElementById('speedDisplayValue')) {
+            document.getElementById('speedDisplayValue').innerText = currentTargetSpeed;
+        }
+
+        sendSliderDataToEsp32('speed', currentTargetSpeed);
+    }
+
+    function sendSliderDataToEsp32(type, val) {
+        const box = document.getElementById('terminalLogBox');
+        if(type === 'temp') {
+            box.innerHTML += '\n🌡️ 同步目标温度: ' + val + ' ℃ ...';
+            fetch(ESP32_BASE + '/api/set_temp?value=' + val, { mode: 'cors' })
+                .then(res => { if(res.ok) box.innerHTML += '\n✅ 设定成功'; else box.innerHTML += '\n❌ 硬件拒绝'; box.scrollTop = box.scrollHeight; })
+                .catch(() => { box.innerHTML += '\n❌ 通信异常'; box.scrollTop = box.scrollHeight; });
+        } else if(type === 'speed') {
+            box.innerHTML += '\n🔄 同步目标轴速: ' + val + ' RPM ...';
+            fetch(ESP32_BASE + '/api/set_speed?value=' + val, { mode: 'cors' })
+                .then(res => { if(res.ok) box.innerHTML += '\n✅ 设定成功'; else box.innerHTML += '\n❌ 硬件拒绝'; box.scrollTop = box.scrollHeight; })
+                .catch(() => { box.innerHTML += '\n❌ 通信异常'; box.scrollTop = box.scrollHeight; });
+        }
+    }
+
+    let scientificMatrix = {};
+    function initCascadeDataEngine() {
+        scientificMatrix = {
+            "武夷肉桂": { styles: ["传统重火足火岩韵", "中焙火清长花香型"], aromas: ["肉桂皮显香", "辛锐花果香"] },
+            "大红袍": { styles: ["传统重火足火岩韵", "中焙火清长花香型"], aromas: ["成熟岩韵兰花香", "浓郁桂花香"] },
+            "闽北水仙": { styles: ["传统重火足火岩韵", "非遗轻度回温微发酵"], aromas: ["老丛苔藓香", "幽长清兰香"] },
+            "铁罗汉": { styles: ["传统重火足火岩韵"], aromas: ["古法沉郁药香", "浓烈铁骨香"] },
+            "凤凰单丛": { styles: ["非遗轻度回温微发酵", "中焙火清长花香型"], aromas: ["鸭屎香", "蜜兰香", "黄栀香"] },
+            "安溪铁观音": { styles: ["非遗轻度回温微发酵", "中焙火清长花香型"], aromas: ["天府音韵兰花香", "鲜灵清甜香"] },
+            "永春佛手": { styles: ["传统闽南发酵工艺", "清香果韵微发酵"], aromas: ["香橼雪梨香", "天然柑橘香"] }
+        };
+    }
+
+    function onVarietyCascadeChange() {
+        const variety = document.getElementById('cascVar').value;
+        const styleDropdown = document.getElementById('cascStyle');
+        const aromaDropdown = document.getElementById('cascAroma');
+        styleDropdown.innerHTML = '<option value="">- 工艺流派 -</option>';
+        aromaDropdown.innerHTML = '<option value="">- 核心香型 -</option>';
+        if(!variety) { runCascadeMatch(); return; }
+        const data = scientificMatrix[variety];
+        if(data) {
+            data.styles.forEach(st => { styleDropdown.innerHTML += '<option value="' + st + '">' + st + '</option>'; });
+            data.aromas.forEach(ar => { aromaDropdown.innerHTML += '<option value="' + ar + '">' + ar + '</option>'; });
+        }
+        runCascadeMatch();
+    }
+
+    function runCascadeMatch() {
+        const v = document.getElementById('cascVar').value;
+        const s = document.getElementById('cascStyle').value;
+        const a = document.getElementById('cascAroma').value;
+        const alt = document.getElementById('envAltitude').value;
+        const rain = document.getElementById('envRain').value;
+        const panel = document.getElementById('activeRecipePanel');
+        if (!v) { panel.innerHTML = '<span class="text-muted">提示：请选择上方工艺或级联项组装非遗参数。</span>'; resetDispatchButton(); return; }
+        
+        let recTemp = 28.5; let recSpeed = 26; let recDuration = 90;
+        if (v === "武夷肉桂" || v === "大红袍") { recTemp = 30.0; recSpeed = 28; }
+        if (v === "凤凰单丛") { recTemp = 27.5; recSpeed = 24; }
+        if (v === "安溪铁观音") { recTemp = 26.0; recSpeed = 22; }
+        if (v === "永春佛手") { recTemp = 27.0; recSpeed = 25; recDuration = 85; }
+        if (alt === "high") recTemp -= 0.6;
+        if (rain === "humid") { recSpeed += 5; recDuration += 20; }
+
+        // 边界保护：限制在 20-40℃, 20-35RPM
+        recTemp = Math.min(40.0, Math.max(20.0, recTemp));
+        recSpeed = Math.min(35, Math.max(20, recSpeed));
+
+        // 同步界面控制台数值
+        currentTargetSpeed = recSpeed;
+        if(document.getElementById('sliderSpeedTarget')) document.getElementById('sliderSpeedTarget').innerText = currentTargetSpeed + " RPM";
+        if(document.getElementById('speedDisplayValue')) document.getElementById('speedDisplayValue').innerText = currentTargetSpeed;
+
+        panel.innerHTML = `<strong>工艺装载成功: ${v}</strong><br>温度: ${recTemp.toFixed(1)}℃ | 转速: ${recSpeed}RPM | 历时: ${recDuration}MIN`;
+        loadedRecipe = { name: v + ' · ' + (s||'标准'), tea: v, style: s||'标准', aroma: a||'标准', temp: recTemp, speed: recSpeed, duration: recDuration, basis: '因子匹配:'+v };
+        enableDispatchButton();
+    }
+
+    let masterRecipesArray = [];
+    let currentTagMode = 'all';
+    function initMasterRecipesData() {
+        masterRecipesArray = [];
+        
+        // 【改】这3条原来挂"大师特制/非遗传承"名头，没有可核实出处，改成工艺参考配方（参数保留）
+        masterRecipesArray.push({
+            id: 'M_RECIPE_SPECIAL_1',
+            name: '工艺参考 · 正山小种赤甘摇青',
+            tea: '武夷红茶/乌龙',
+            temp: '27.5',
+            speed: 23,
+            duration: 75,
+            isLocked: true
+        });
+        masterRecipesArray.push({
+            id: 'M_RECIPE_SPECIAL_2',
+            name: '工艺参考 · 永春佛手香橼雪梨香摇青',
+            tea: '永春佛手',
+            temp: '26.8',
+            speed: 25,
+            duration: 85,
+            isLocked: true
+        });
+        masterRecipesArray.push({
+            id: 'M_RECIPE_SPECIAL_3',
+            name: '工艺参考 · 岭头单丛轻度微发酵摇青',
+            tea: '凤凰单丛',
+            temp: '28.2',
+            speed: 22,
+            duration: 95,
+            isLocked: false
+        });
+
+        // 【改】原来这条循环生成的名字是"大师珍藏非遗工艺"，属于编出来的出处，改成系统模板
+        const varieties = ["武夷肉桂", "闽北水仙", "大红袍", "铁罗汉", "凤凰单丛", "安溪铁观音"];
+        for (let i = 1; i <= 100; i++) {
+            let v = varieties[i % varieties.length];
+            masterRecipesArray.push({
+                id: 'M_RECIPE_' + i,
+                name: `系统工艺模板 · ${v} 第${i}号`,
+                tea: v, 
+                temp: (22.0 + (i % 30) * 0.4).toFixed(1), 
+                speed: 20 + (i % 8) * 2, 
+                duration: 60 + (i % 4) * 10, 
+                isLocked: (i % 3 === 0)
+            });
+        }
+        renderMasterRecipesListView();
+    }
+
+    function renderMasterRecipesListView() {
+        const container = document.getElementById('masterRecipeListContainer');
+        const searchKey = document.getElementById('recipeSearchInput').value.trim().toLowerCase();
+        let html = "";
+        let filtered = masterRecipesArray.filter(item => {
+            if (item.name.toLowerCase().indexOf(searchKey) === -1 && item.tea.indexOf(searchKey) === -1) return false;
+            if (currentTagMode === 'locked') return item.isLocked;
+            if (currentTagMode === 'unlocked') return !item.isLocked;
+            return true;
+        });
+        filtered.forEach(item => {
+            html += `<div class="craft-list-item" onclick="pickMasterRecipeItem('${item.id}')">
+                <div><strong>${item.name}</strong><br><small class="text-muted">${item.temp}℃ / ${item.speed}RPM / ${item.duration}MIN</small></div>
+                <div>${item.isLocked?'<span class="badge bg-warning text-dark">预设</span>':'<span class="badge bg-light text-success">标准</span>'}</div>
+            </div>`;
+        });
+        container.innerHTML = html || '<div class="p-2 text-muted text-center">无匹配项</div>';
+    }
+
+    function filterMasterRecipes() { renderMasterRecipesListView(); }
+    function changeTagMobile(mode, el) {
+        document.querySelectorAll('.quick-tag').forEach(tag => tag.classList.remove('active'));
+        el.classList.add('active');
+        currentTagMode = mode;
+        renderMasterRecipesListView();
+    }
+
+    function pickMasterRecipeItem(id) {
+        let item = masterRecipesArray.find(x => x.id === id);
+        if (item) {
+            document.getElementById('activeRecipePanel').innerHTML = `<strong>工艺已装载: ${item.name}</strong><br>预设温度: ${item.temp} ℃ | 目标转速: ${item.speed} RPM | 历时: ${item.duration} MIN`;
+            loadedRecipe = { name: item.name, tea: item.tea, temp: parseFloat(item.temp), speed: item.speed, duration: item.duration, basis: '工艺模板:'+item.id };
+            
+            currentTargetSpeed = parseInt(item.speed);
+            if(document.getElementById('sliderSpeedTarget')) document.getElementById('sliderSpeedTarget').innerText = currentTargetSpeed + " RPM";
+            if(document.getElementById('speedDisplayValue')) document.getElementById('speedDisplayValue').innerText = currentTargetSpeed;
+
+            enableDispatchButton();
+        }
+    }
+
+    let customRecipesList = [];
+    function initCustomRecipesData() {
+        let local = localStorage.getItem('OOLONG_CUSTOM_CRAFTS');
+        customRecipesList = local ? JSON.parse(local) : [];
+        renderCustomRecipesListView();
+    }
+
+    function renderCustomRecipesListView() {
+        const container = document.getElementById('customRecipeContainer');
+        if(customRecipesList.length === 0) { container.innerHTML = '<div class="p-2 text-center text-muted" style="font-size:0.75rem;">暂无自创配方</div>'; return; }
+        let html = "";
+        customRecipesList.forEach(item => {
+            html += `<div class="craft-list-item bg-light m-1 rounded p-2">
+                <div><strong>${item.name}</strong><br><small>${item.temp}℃ / ${item.speed}RPM / ${item.duration}MIN</small></div>
+                <div class="btn-group">
+                    <button class="btn btn-sm btn-outline-success py-0 px-1" style="font-size:0.7rem;" onclick="dispatchCustomRecipe('${item.id}')">装载</button>
+                    <button class="btn btn-sm btn-outline-primary py-0 px-1" style="font-size:0.7rem;" onclick="enterEditCustomMode('${item.id}')">改</button>
+                    <button class="btn btn-sm btn-outline-danger py-0 px-1" style="font-size:0.7rem;" onclick="deleteCustomRecipe('${item.id}')">删</button>
+                </div>
+            </div>`;
+        });
+        container.innerHTML = html;
+    }
+
+    function saveOrUpdateCustomRecipe() {
+        const name = document.getElementById('custName').value.trim();
+        if(!name) return alert("请输入工艺名称");
+        
+        const tempVal = parseFloat(document.getElementById('custTemp').value);
+        const speedVal = parseInt(document.getElementById('custSpeed').value);
+
+        if (isNaN(tempVal) || tempVal < 20 || tempVal > 40) {
+            alert("设定温度必须在 20.0 ~ 40.0 ℃ 之间");
+            return;
+        }
+        if (isNaN(speedVal) || speedVal < 20 || speedVal > 35) {
+            alert("设定电机转速必须在 20 ~ 35 RPM 之间");
+            return;
+        }
+
+        const editId = document.getElementById('customEditId').value;
+        let data = {
+            id: editId ? editId : 'C_' + Date.now(),
+            name: name,
+            tea: document.getElementById('custTea').value,
+            aroma: document.getElementById('custAroma').value,
+            temp: tempVal,
+            speed: speedVal,
+            duration: parseInt(document.getElementById('custDuration').value) || 90
+        };
+
+        if (editId) {
+            let idx = customRecipesList.findIndex(x => x.id === editId);
+            if(idx !== -1) customRecipesList[idx] = data;
+        } else {
+            customRecipesList.push(data);
+        }
+
+        localStorage.setItem('OOLONG_CUSTOM_CRAFTS', JSON.stringify(customRecipesList));
+        resetCustomForm();
+        renderCustomRecipesListView();
+    }
+
+    function enterEditCustomMode(id) {
+        let item = customRecipesList.find(x => x.id === id);
+        if(!item) return;
+        document.getElementById('customEditId').value = item.id;
+        document.getElementById('custName').value = item.name;
+        document.getElementById('custTea').value = item.tea;
+        document.getElementById('custAroma').value = item.aroma;
+        document.getElementById('custTemp').value = item.temp;
+        document.getElementById('custSpeed').value = item.speed;
+        document.getElementById('custDuration').value = item.duration;
+        
+        document.getElementById('formActionTitle').innerText = "编辑专属工艺";
+        document.getElementById('btnSaveCustom').innerText = "确认修改";
+        document.getElementById('btnCancelEdit').classList.remove('d-none');
+    }
+
+    function resetCustomForm() {
+        document.getElementById('customEditId').value = "";
+        document.getElementById('custName').value = "";
+        document.getElementById('custTemp').value = "28.0";
+        document.getElementById('custSpeed').value = "26";
+        document.getElementById('custDuration').value = "90";
+        document.getElementById('formActionTitle').innerText = "新建专属自创工艺";
+        document.getElementById('btnSaveCustom').innerText = "固化保存";
+        document.getElementById('btnCancelEdit').classList.add('d-none');
+    }
+
+    function deleteCustomRecipe(id) {
+        if(confirm("确定要删除此专属工艺吗？")) {
+            customRecipesList = customRecipesList.filter(x => x.id !== id);
+            localStorage.setItem('OOLONG_CUSTOM_CRAFTS', JSON.stringify(customRecipesList));
+            if(document.getElementById('customEditId').value === id) resetCustomForm();
+            renderCustomRecipesListView();
+        }
+    }
+
+    function dispatchCustomRecipe(id) {
+        let item = customRecipesList.find(x => x.id === id);
+        if (item) {
+            document.getElementById('activeRecipePanel').innerHTML = `<strong>装载专属配方: ${item.name}</strong><br>调谐温区: ${item.temp}℃ | 轴速: ${item.speed}RPM | 历时: ${item.duration}MIN`;
+            loadedRecipe = { name: item.name, tea: item.tea, temp: item.temp, speed: item.speed, duration: item.duration, basis: '我的专属工艺' };
+            
+            currentTargetSpeed = parseInt(item.speed);
+            if(document.getElementById('sliderSpeedTarget')) document.getElementById('sliderSpeedTarget').innerText = currentTargetSpeed + " RPM";
+            if(document.getElementById('speedDisplayValue')) document.getElementById('speedDisplayValue').innerText = currentTargetSpeed;
+
+            enableDispatchButton();
+        }
+    }
+
+    function enableDispatchButton() {
+        const btn = document.getElementById('btnDispatch'); btn.disabled = false;
+        document.getElementById('btnDispatchText').innerText = '同步下发至板载硬件';
+    }
+    function resetDispatchButton() {
+        const btn = document.getElementById('btnDispatch'); btn.disabled = true;
+        document.getElementById('btnDispatchText').innerText = '请先装载工艺配方'; loadedRecipe = null;
+    }
+
+    function dispatchRecipeToEsp32() {
+        if (!loadedRecipe) return;
+        const box = document.getElementById('terminalLogBox');
+        box.innerHTML += '\n📦 发送同步信号至 ESP32...';
+        fetch(ESP32_BASE + '/api/set_temp?value=' + loadedRecipe.temp.toFixed(1), { mode: 'cors' })
+            .then(() => fetch(ESP32_BASE + '/api/set_speed?value=' + loadedRecipe.speed, { mode: 'cors' }))
+            .then(() => { box.innerHTML += '\n🎉 硬件同步配置完毕！'; box.scrollTop = box.scrollHeight; })
+            .catch(() => { box.innerHTML += '\n❌ 离线网关异常，参数同步本地变量'; box.scrollTop = box.scrollHeight; });
+    }
+
+    // ==================== 核心逻辑：动态捕获真实归档机制 ====================
+    const HISTORY_STORAGE_KEY = 'OOLONG_REAL_HISTORY_LOGS';
+    function getHistoryLogs() { let raw = localStorage.getItem(HISTORY_STORAGE_KEY); return raw ? JSON.parse(raw) : []; }
+    function saveHistoryLogs(logs) { localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(logs)); }
+
+    function loadHistoryLogs() {
+        renderHistoryTable();
+    }
+
+    function autoArchiveCurrentStatus(actionName) {
+        // 【改】归档数据只取真实状态；读不到就写 --，不再默认 30.0℃
+        const hasReal = lastStatus && lastStatus.sensorOk !== false;
+        const teaVariety = document.getElementById('cascVar').value || (loadedRecipe ? loadedRecipe.tea : '未选定');
+        const basisText = loadedRecipe ? loadedRecipe.basis : "面板手动操作";
+
+        const now = new Date();
+        const year = now.getFullYear();
+        const month = String(now.getMonth() + 1).padStart(2, '0');
+        const day = String(now.getDate()).padStart(2, '0');
+        const hours = String(now.getHours()).padStart(2, '0');
+        const minutes = String(now.getMinutes()).padStart(2, '0');
+        const seconds = String(now.getSeconds()).padStart(2, '0');
+
+        const dateStr = `${year}-${month}-${day} ${hours}:${minutes}:${seconds}`;
+        const batchId = `YQ-${year}${month}${day}-${hours}${minutes}${seconds}`;
+
+        const newLog = {
+            batch: batchId,
+            tea: teaVariety,
+            basis: basisText,
+            duration: (lastStatus ? (Number(lastStatus.elapsedMinutes) || 0) : 0) + ' 分钟',
+            temp: hasReal ? Number(lastStatus.currentTemp).toFixed(1) : '--',
+            speed: hasReal ? Number(lastStatus.currentSpeed).toFixed(1) : '--',
+            dateStr: dateStr,
+            timestamp: now.getTime(),
+            actionType: actionName
+        };
+
+        let logs = getHistoryLogs();
+        logs.unshift(newLog);
+        saveHistoryLogs(logs);
+        renderHistoryTable();
+        return batchId;
+    }
+
+    function renderHistoryTable() {
+        const tbody = document.getElementById('historyTableViewBody');
+        let logs = getHistoryLogs();
+        if(logs.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="8" class="text-center text-muted py-4">暂无真实传感器归档数据，请启动或停止设备触发捕获</td></tr>`;
+            return;
+        }
+        let html = "";
+        logs.forEach(log => {
+            html += `<tr style="cursor:pointer;" data-batch="${log.batch}" data-tea="${log.tea}" data-duration="${log.duration}" data-temp="${log.temp}" data-speed="${log.speed}" data-basis="${log.basis}">
+                <td class="text-secondary fw-bold font-monospace">${log.batch}</td>
+                <td><span class="badge bg-light text-dark">${log.tea}</span></td>
+                <td><small>${log.basis}</small></td>
+                <td>${log.duration}</td>
+                <td class="text-success font-monospace fw-bold">${isNaN(parseFloat(log.temp)) ? '--' : parseFloat(log.temp).toFixed(1)}℃</td>
+                <td class="font-monospace text-primary fw-bold">${isNaN(parseFloat(log.speed)) ? '--' : parseFloat(log.speed).toFixed(1)} RPM</td>
+                <td style="font-size:0.7rem; color:#404a44;" class="font-monospace">${log.dateStr}</td>
+                <td><span class="badge bg-dark">${log.actionType}</span></td>
+            </tr>`;
+        });
+        tbody.innerHTML = html;
+
+        tbody.onclick = function(e) {
+            var tr = e.target.closest('tr[data-batch]');
+            if (!tr) return;
+            openHistoryDetailModalAndRender(
+                tr.getAttribute('data-batch'),
+                tr.getAttribute('data-tea'),
+                tr.getAttribute('data-duration'),
+                parseFloat(tr.getAttribute('data-temp')),
+                parseInt(tr.getAttribute('data-speed')),
+                tr.getAttribute('data-basis')
+            );
+        };
+    }
+
+    function clickConsoleBtn(action) {
+        const box = document.getElementById('terminalLogBox');
+        let apiEndpoint = '/api/start';
+        if(action === '停止复位') apiEndpoint = '/api/stop';
+        if(action === '暂停运行') apiEndpoint = '/api/pause';
+        if(action === '紧急制动') apiEndpoint = '/api/emergency';
+
+        box.innerHTML += `\n🚀 发送[${action}]指令...`;
+
+        if (action === '启动摇青') {
+            lastKnownRunning = true;
+            startRecording();
+        } else if (action === '暂停运行' || action === '停止复位' || action === '紧急制动') {
+            var archivedBatch = autoArchiveCurrentStatus(`面板手动:${action.slice(0,2)}`);
+            if(action === '停止复位' || action === '紧急制动') {
+                stopRecording(archivedBatch);
+                lastKnownRunning = false;
+            }
+        }
+
+        fetch(ESP32_BASE + apiEndpoint, { mode: 'cors' })
+            .then(res => { if(res.ok) box.innerHTML += ' 成功'; else box.innerHTML += ' 硬件拒绝(状态码' + res.status + ')'; box.scrollTop = box.scrollHeight; })
+            .catch(() => { box.innerHTML += ' ❌ 指令没送达：设备离线，未执行'; box.scrollTop = box.scrollHeight; });
+    }
+
+    // 【改】界面显示只认真实状态；断开时清成 --，绝不用随机数冒充
+    function renderLiveValues(data) {
+        const tempEl = document.getElementById('dashCurrentTemp');
+        const humEl  = document.getElementById('dashCurrentHum');
+        const spdEl  = document.getElementById('dashCurrentSpeed');
+
+        if (data.sensorOk === false) {
+            tempEl.innerHTML = '-- <span style="font-size:0.8rem;">℃</span>';
+            if (humEl) humEl.innerText = '湿度 -- %';
+        } else {
+            tempEl.innerHTML = Number(data.currentTemp).toFixed(1) + ' <span style="font-size:0.8rem;">℃</span>';
+            if (humEl) humEl.innerText = '湿度 ' + Number(data.currentHum || 0).toFixed(1) + ' %';
+        }
+        spdEl.innerHTML = (data.tachoOn === false ? '--' : Number(data.currentSpeed).toFixed(1)) + ' <span style="font-size:0.8rem;">RPM</span>';
+        document.getElementById('dashElapsed').innerHTML = (Number(data.elapsedMinutes) || 0) + ' <span style="font-size:0.8rem;">MIN</span>';
+    }
+
+    function clearLiveValues() {
+        document.getElementById('dashCurrentTemp').innerHTML = '-- <span style="font-size:0.8rem;">℃</span>';
+        const humEl = document.getElementById('dashCurrentHum');
+        if (humEl) humEl.innerText = '湿度 -- %';
+        document.getElementById('dashCurrentSpeed').innerHTML = '-- <span style="font-size:0.8rem;">RPM</span>';
+        document.getElementById('dashElapsed').innerHTML = '-- <span style="font-size:0.8rem;">MIN</span>';
+        dashTempHistory = [];
+        updateRealtimeMonitorChart();
+    }
+
+    function pollEsp32Status() {
+        fetch(ESP32_BASE + '/api/status', { mode: 'cors', signal: AbortSignal.timeout(1200) })
+            .then(res => res.json())
+            .then(data => {
+                lastStatus = data;
+                updateConnectionUI(true);
+                renderLiveValues(data);
+
+                if (loadedRecipe && data.elapsedMinutes >= loadedRecipe.duration && lastKnownRunning) {
+                    autoArchiveCurrentStatus("工艺时满自动切断");
+                    lastKnownRunning = false;
+                }
+
+                if (data.sensorOk !== false) {
+                    dashTempHistory.push(Number(data.currentTemp));
+                    if (dashTempHistory.length > 20) dashTempHistory.shift();
+                    updateRealtimeMonitorChart();
+                }
+                if (lastKnownRunning) recordSample();
+            })
+            .catch(() => {
+                // 【改】掉线就如实显示 --，不再用随机波动+假计时器"仿真"
+                updateConnectionUI(false);
+                lastStatus = null;
+                clearLiveValues();
+            });
+    }
+
+    function clearHistoryLogs() { 
+        if(confirm('确定要清空您捕获的真实物理操作日志吗？')) { 
+            localStorage.removeItem(HISTORY_STORAGE_KEY); 
+            renderHistoryTable(); 
+        } 
+    }
+    
+    function exportHistoryCSV() {
+        let logs = getHistoryLogs();
+        if(logs.length === 0) return alert("没有可导出的数据");
+        
+        let csvContent = "\uFEFF";
+        csvContent += "批次序列号,加工对象,工艺装载基础,单次历时,温区均温,轴转速,归档时间,动作类别\n";
+        
+        logs.forEach(log => {
+            csvContent += `"${log.batch}","${log.tea}","${log.basis}","${log.duration}","${log.temp}℃","${log.speed} RPM","${log.dateStr}","${log.actionType}"\n`;
+        });
+        
+        let blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        let link = document.createElement("a");
+        link.href = URL.createObjectURL(blob);
+        link.setAttribute("download", `Oolong_Tea_Live_Capture_History.csv`);
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+    }
+
+    let historyDetailChartInstance = null;
+    function openHistoryDetailModalAndRender(batch, tea, dur, baseTemp, baseSpeed, basis) {
+        document.getElementById('mdBatchId').innerText = batch;
+        document.getElementById('mdTeaVariety').innerText = tea;
+        document.getElementById('mdDuration').innerText = dur;
+        document.getElementById('mdBasisText').innerText = basis;
+
+        new bootstrap.Modal(document.getElementById('historyDetailModal')).show();
+
+        setTimeout(() => {
+            const ctx = document.getElementById('historyDetailChartCanvas').getContext('2d');
+            if (historyDetailChartInstance) historyDetailChartInstance.destroy();
+
+            var allRecordings = loadAllRecordings();
+            var recorded = allRecordings[batch];
+            var timeLabels = [], tempPoints = [], speedPoints = [];
+            var totalMinutes = parseInt(String(dur).replace(/[^0-9]/g, '')) || 90;
+
+            if (recorded && recorded.length >= 2) {
+                recorded.forEach(function(pt) {
+                    timeLabels.push(pt.elapsedMin + ' min');
+                    tempPoints.push(pt.temp);
+                    speedPoints.push(pt.speed);
+                });
+            } else {
+                // 【改】没有实测采样就不再编一条"模拟曲线"，直接空图并说明
+                timeLabels = ['无采样点'];
+                tempPoints = [null];
+                speedPoints = [null];
+            }
+
+            var hasRealData = recorded && recorded.length >= 2;
+            historyDetailChartInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: timeLabels,
+                    datasets: [
+                        {
+                            label: '温区实测(℃)',
+                            data: tempPoints,
+                            borderColor: '#2d825f',
+                            backgroundColor: 'rgba(45, 130, 95, 0.05)',
+                            yAxisID: 'yTemp',
+                            tension: 0.3,
+                            fill: true,
+                            pointRadius: hasRealData ? 3 : 0
+                        },
+                        {
+                            label: '传动轴速(RPM)',
+                            data: speedPoints,
+                            borderColor: '#dfa337',
+                            backgroundColor: 'transparent',
+                            borderDash: [5, 5],
+                            yAxisID: 'ySpeed',
+                            tension: 0.15,
+                            pointRadius: hasRealData ? 3 : 0
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        yTemp: { type: 'linear', position: 'left', title: { display: true, text: '温度 (℃)', color: '#2d825f' }, min: 10, max: 50 },
+                        ySpeed: { type: 'linear', position: 'right', title: { display: true, text: '轴速 (RPM)', color: '#dfa337' }, min: 0, max: 40, grid: { drawOnChartArea: false } }
+                    },
+                    plugins: {
+                        legend: { position: 'top', labels: { boxWidth: 12, font: { size: 11 } } },
+                        title: { display: true, text: hasRealData ? '真实采集数据曲线（' + recorded.length + '个采样点）' : '该批次没有实测采样数据（不生成模拟曲线）', font: { size: 12 } }
+                    }
+                }
+            });
+        }, 350);
+    }
+
+    function updateConnectionUI(connected) {
+        const netBadge = document.getElementById('dashNetworkStatus');
+        const banner = document.getElementById('connectionBanner');
+        if(connected) {
+            netBadge.className = "badge bg-success p-1"; netBadge.innerText = "在线";
+            banner.className = "alert alert-success p-2 mb-3 shadow-sm"; banner.innerHTML = '<div><i class="bi bi-check-circle-fill me-1"></i> ESP32-S3 已连接，数据来自设备实时回传</div>';
+        } else {
+            netBadge.className = "badge bg-danger p-1"; netBadge.innerText = "离线";
+            banner.className = "alert alert-danger p-2 mb-3 shadow-sm"; banner.innerHTML = '<div><i class="bi bi-exclamation-triangle-fill me-1"></i> 未连上 ESP32：数据停止刷新（不显示模拟数据），请连 YaoQing_ESP32 热点</div>';
+        }
+    }
+
+    function updateRealtimeMonitorChart() {
+        const ctxEl = document.getElementById('realtimeMonitorChart'); if (!ctxEl) return;
+        if (!realtimeChartInstance) {
+            realtimeChartInstance = new Chart(ctxEl.getContext('2d'), {
+                type: 'line',
+                data: { labels: [], datasets: [{ label: '实时实测温度', data: [], borderColor: '#2d825f', backgroundColor:'rgba(45,130,95,0.08)', fill:true, tension:0.25 }] },
+                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { min: 10, max: 50 } } }
+            });
+        }
+        realtimeChartInstance.data.labels = dashTempHistory.map((_, i) => i * 2 + 's');
+        realtimeChartInstance.data.datasets[0].data = dashTempHistory;
+        realtimeChartInstance.update('none');
+    }
+
+    function initVisualBlankCharts() { updateRealtimeMonitorChart(); }
+    function startStatusPolling() { pollEsp32Status(); statusPollTimer = setInterval(pollEsp32Status, 2000); }
+    </script>
+</body>
+</html>
