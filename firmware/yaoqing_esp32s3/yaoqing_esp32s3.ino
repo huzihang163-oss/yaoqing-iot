@@ -51,6 +51,7 @@
 #include <Adafruit_GFX.h>
 #include <Adafruit_ILI9341.h>
 #include <WiFi.h>
+#include <WiFiClientSecure.h>
 #include <WebServer.h>
 #include <Wire.h>
 #include <Preferences.h>      // 存 WiFi / MQTT 配置到 NVS
@@ -138,8 +139,10 @@ IPAddress subnet(255, 255, 255, 0);
 
 // 配置存在 NVS 里，配网页改完不用重新烧程序
 struct NetConfig {
-  char ssid[33];       // 要连的 WiFi（现场 WiFi / 手机热点）
+  char ssid[33];       // 主 WiFi（现场路由器 / 家里路由器 / 手机热点）
   char pass[65];
+  char ssid2[33];      // 备用 WiFi：主 WiFi 连不上时自动再试这一个
+  char pass2[65];
   char mqttHost[64];   // MQTT 服务器
   uint16_t mqttPort;
   char mqttUser[33];
@@ -147,12 +150,16 @@ struct NetConfig {
   char deviceId[24];   // 设备唯一 ID，多台设备靠它区分
   char token[33];      // 通信密钥，防止公共 broker 上被人乱控
   char prefix[32];     // 主题前缀
+  bool tls;            // MQTT 是否走 TLS（TLS 端口一般是 8883）
 };
 
 NetConfig cfg;
 Preferences prefs;
-WiFiClient   netClient;
+WiFiClient        netClient;       // 明文 1883
+WiFiClientSecure  secureClient;    // TLS 8883
 PubSubClient mqtt(netClient);
+String mqttLastRid = "";           // 最近一条命令的 rid，回执原样带回给服务端
+bool   tlsWarned   = false;
 
 bool   naptEnabled  = false;   // 热点是否已共享外网
 bool   staConnected = false;   // 是否连上了外部 WiFi
@@ -222,6 +229,7 @@ void mqttLoop();
 void mqttCallback(char* topic, byte* payload, unsigned int len);
 void publishStatus();
 void publishAck(const String& msg);
+void publishNack(const String& msg);
 void publishEvent(const String& msg);
 String buildStatusJson();
 void handleWifiPage();
@@ -1029,7 +1037,7 @@ void loop() {
 //     - MQTT 上报状态、订阅命令，人在外地也能控
 // =====================================================================
 
-#define FW_VERSION "2.0.0"
+#define FW_VERSION "2.1.0"
 
 // 轻量 JSON 取值（不依赖 ArduinoJson，别人 clone 下来直接能编译）
 static String jsonGetStr(const String& s, const char* key) {
@@ -1089,16 +1097,24 @@ void netLoadConfig() {
   strncpy(cfg.token,    tok.c_str(),   sizeof(cfg.token) - 1);
   strncpy(cfg.prefix,   pre.c_str(),   sizeof(cfg.prefix) - 1);
   cfg.mqttPort = prefs.getUShort("mport", 1883);
+  strncpy(cfg.ssid2, prefs.getString("ssid2", "").c_str(), sizeof(cfg.ssid2) - 1);
+  strncpy(cfg.pass2, prefs.getString("pass2", "").c_str(), sizeof(cfg.pass2) - 1);
+  cfg.tls = prefs.getBool("tls", false);
 }
 
-void netSaveConfig(const String& ssid, const String& pass, const String& host, uint16_t port,
+void netSaveConfig(const String& ssid, const String& pass,
+                   const String& ssid2, const String& pass2,
+                   const String& host, uint16_t port, bool tls,
                    const String& user, const String& mpass, const String& did,
                    const String& tok, const String& prefix) {
   prefs.begin("yaoqing", false);
   prefs.putString("ssid",  ssid);
   prefs.putString("pass",  pass);
+  prefs.putString("ssid2", ssid2);
+  prefs.putString("pass2", pass2);
   prefs.putString("mhost", host);
   prefs.putUShort("mport", port);
+  prefs.putBool("tls", tls);
   prefs.putString("muser", user);
   prefs.putString("mpass", mpass);
   prefs.putString("did",   did);
@@ -1130,17 +1146,22 @@ void netStart() {
   WiFi.mode(WIFI_AP_STA);
   WiFi.setSleep(false);
 
-  // 1) 先连外部 WiFi（现场 WiFi 或手机热点）
-  if (strlen(cfg.ssid) > 0) {
-    Serial.printf("→ 连接外部 WiFi: %s\n", cfg.ssid);
-    WiFi.begin(cfg.ssid, cfg.pass);
-    unsigned long t0 = millis();
-    while (WiFi.status() != WL_CONNECTED && millis() - t0 < 15000) {
-      delay(200);
-      Serial.print(".");
+  // 1) 先连外部 WiFi：主 WiFi 连不上就自动试备用 WiFi（换场地不用重新配网）
+  {
+    const char* ssids[2] = { cfg.ssid,  cfg.ssid2 };
+    const char* passs[2] = { cfg.pass,  cfg.pass2 };
+    for (int i = 0; i < 2 && !staConnected; i++) {
+      if (strlen(ssids[i]) == 0) continue;
+      Serial.printf("→ 连接外部 WiFi(%d): %s\n", i + 1, ssids[i]);
+      WiFi.begin(ssids[i], passs[i]);
+      unsigned long t0 = millis();
+      while (WiFi.status() != WL_CONNECTED && millis() - t0 < 15000) {
+        delay(200);
+        Serial.print(".");
+      }
+      Serial.println();
+      staConnected = (WiFi.status() == WL_CONNECTED);
     }
-    Serial.println();
-    staConnected = (WiFi.status() == WL_CONNECTED);
   }
 
   if (staConnected) {
@@ -1190,6 +1211,18 @@ void mqttEnsure() {
   String willMsg   = "{\"deviceId\":\"" + String(cfg.deviceId) + "\",\"online\":false}";
   String clientId  = String("yaoqing-") + cfg.deviceId;
 
+  // 【联网】按配置切换传输层：开了 TLS 用 WiFiClientSecure，否则用明文 WiFiClient
+  if (cfg.tls) {
+    if (!tlsWarned) {
+      Serial.println("⚠ MQTT 走 TLS 但不校验证书（setInsecure）。要严格校验请在代码里换成 CA 证书");
+      tlsWarned = true;
+    }
+    secureClient.setInsecure();
+    mqtt.setClient(secureClient);
+  } else {
+    mqtt.setClient(netClient);
+  }
+
   bool ok;
   if (strlen(cfg.mqttUser) > 0) {
     ok = mqtt.connect(clientId.c_str(), cfg.mqttUser, cfg.mqttPass,
@@ -1219,7 +1252,19 @@ void publishStatus() {
 void publishAck(const String& msg) {
   if (!mqtt.connected()) return;
   String topic = String(cfg.prefix) + "/" + cfg.deviceId + "/ack";
-  String body  = "{\"ack\":\"" + msg + "\",\"ts\":" + String(millis()) + "}";
+  String body  = "{\"ok\":true,\"ack\":\"" + msg + "\",\"msg\":\"" + msg + "\"";
+  if (mqttLastRid.length()) body += ",\"rid\":\"" + mqttLastRid + "\"";
+  body += ",\"ts\":" + String(millis()) + "}";
+  mqtt.publish(topic.c_str(), body.c_str(), false);
+}
+
+// 拒绝类回执：服务端据此判断命令没被执行
+void publishNack(const String& msg) {
+  if (!mqtt.connected()) return;
+  String topic = String(cfg.prefix) + "/" + cfg.deviceId + "/ack";
+  String body  = "{\"ok\":false,\"ack\":\"" + msg + "\",\"msg\":\"" + msg + "\"";
+  if (mqttLastRid.length()) body += ",\"rid\":\"" + mqttLastRid + "\"";
+  body += ",\"ts\":" + String(millis()) + "}";
   mqtt.publish(topic.c_str(), body.c_str(), false);
 }
 
@@ -1262,15 +1307,16 @@ void mqttCallback(char* topic, byte* payload, unsigned int len) {
   msg.reserve(len + 1);
   for (unsigned int i = 0; i < len; i++) msg += (char)payload[i];
   Serial.printf("← 远程命令 %s : %s\n", topic, msg.c_str());
+  mqttLastRid = jsonGetStr(msg, "rid");   // 服务端带的请求号，回执里原样带回
 
   // 没设 token 就一律拒绝远程命令，避免"开源后默认值所有人可见"变成后门
   if (strlen(cfg.token) == 0) {
-    publishAck("未设置 token，已拒绝远程命令");
+    publishNack("未设置 token，已拒绝远程命令");
     return;
   }
   String tok = jsonGetStr(msg, "token");
   if (tok != String(cfg.token)) {
-    publishAck("拒绝：token 不匹配");
+    publishNack("拒绝：token 不匹配");
     return;
   }
 
@@ -1305,6 +1351,9 @@ void mqttCallback(char* topic, byte* payload, unsigned int len) {
   } else if (cmd == "reset") {
     resetDefaultParam();
     publishAck("已恢复出厂参数");
+  } else if (cmd == "ping") {
+    // 平台绑定设备时先发 ping：能回 pong（且 token 对）才允许绑定
+    publishAck("pong");
   } else if (cmd == "status") {
     publishAck("状态已推送");
   } else {
@@ -1317,7 +1366,8 @@ void mqttCallback(char* topic, byte* payload, unsigned int len) {
 void mqttLoop() {
   // 外部 WiFi 掉线自动重连，不影响本地热点控制
   static unsigned long lastStaTry = 0;
-  if (strlen(cfg.ssid) > 0) {
+  static bool tryBackup = false;     // 主 WiFi 反复失败后轮换到备用 WiFi
+  if (strlen(cfg.ssid) > 0 || strlen(cfg.ssid2) > 0) {
     if (WiFi.status() != WL_CONNECTED) {
       if (staConnected) {
         staConnected = false;
@@ -1325,7 +1375,16 @@ void mqttLoop() {
       }
       if (millis() - lastStaTry > 30000) {
         lastStaTry = millis();
-        WiFi.begin(cfg.ssid, cfg.pass);
+        tryBackup = !tryBackup;
+        if (tryBackup && strlen(cfg.ssid2) > 0) {
+          Serial.printf("→ 重连备用 WiFi: %s\n", cfg.ssid2);
+          WiFi.begin(cfg.ssid2, cfg.pass2);
+        } else if (strlen(cfg.ssid) > 0) {
+          Serial.printf("→ 重连主 WiFi: %s\n", cfg.ssid);
+          WiFi.begin(cfg.ssid, cfg.pass);
+        } else {
+          WiFi.begin(cfg.ssid2, cfg.pass2);
+        }
       }
     } else if (!staConnected) {
       staConnected = true;
@@ -1353,7 +1412,7 @@ body{font-family:-apple-system,"Microsoft YaHei",sans-serif;background:#f4f6f5;m
 .card{background:#fff;border-radius:12px;padding:16px;margin-bottom:14px;box-shadow:0 2px 10px rgba(0,0,0,.06)}
 h1{font-size:18px;margin:0 0 4px}p.s{font-size:12px;color:#789;margin:0 0 10px}
 label{display:block;font-size:12px;color:#567;margin:10px 0 4px}
-input{width:100%;box-sizing:border-box;padding:10px;border:1px solid #dfe6e3;border-radius:8px;font-size:14px}
+input,select{width:100%;box-sizing:border-box;padding:10px;border:1px solid #dfe6e3;border-radius:8px;font-size:14px;background:#fff}
 button{width:100%;padding:12px;margin-top:16px;border:0;border-radius:8px;background:#2d825f;color:#fff;font-size:15px;font-weight:600}
 .st{font-size:13px;padding:8px;border-radius:8px;background:#eef6f1;margin-bottom:6px}
 .bad{background:#fdecea;color:#b3261e}
@@ -1366,14 +1425,23 @@ button{width:100%;padding:12px;margin-top:16px;border:0;border-radius:8px;backgr
 <div class="st" id="mq">MQTT：读取中…</div>
 </div>
 <form class="card" method="POST" action="/wifi_save">
-<label>要连的 WiFi 名称（现场 WiFi 或手机热点）</label>
+<label>要连的 WiFi 名称（现场路由器 / 家里路由器 / 手机热点）</label>
 <input name="ssid" value="%SSID%" placeholder="不填则只用热点">
 <label>WiFi 密码</label>
 <input name="pass" type="password" value="%PASS%" placeholder="开放网络留空">
+<label>备用 WiFi 名称（主 WiFi 连不上时自动试这个，可留空）</label>
+<input name="ssid2" value="%SSID2%" placeholder="例如手机热点">
+<label>备用 WiFi 密码</label>
+<input name="pass2" type="password" value="%PASS2%" placeholder="可留空">
 <label>MQTT 服务器</label>
 <input name="mhost" value="%MHOST%">
-<label>MQTT 端口</label>
+<label>MQTT 端口（TLS 一般填 8883）</label>
 <input name="mport" value="%MPORT%">
+<label>MQTT 加密（TLS）</label>
+<select name="tls" id="tls">
+<option value="0">关闭（1883 明文，仅内网/演示）</option>
+<option value="1">开启（8883 加密，公网必选）</option>
+</select>
 <label>MQTT 用户名（公共 broker 留空）</label>
 <input name="muser" value="%MUSER%">
 <label>MQTT 密码</label>
@@ -1391,6 +1459,7 @@ fetch('/api/config').then(r=>r.json()).then(d=>{
  document.getElementById('net').textContent='外网：'+(d.staConnected?('已连 '+d.ssid+' → '+d.ip):'未连接');
  document.getElementById('mq').textContent='MQTT：'+(d.mqttConnected?'已连接 '+d.mqttHost:'未连接 '+d.mqttHost);
 }).catch(()=>{});
+document.getElementById('tls').value='%TLSV%';
 </script>
 </body></html>)HTML";
 
@@ -1398,8 +1467,11 @@ void handleWifiPage() {
   String page = FPSTR(CONFIG_PAGE);
   page.replace("%SSID%",  String(cfg.ssid));
   page.replace("%PASS%",  String(cfg.pass));
+  page.replace("%SSID2%", String(cfg.ssid2));
+  page.replace("%PASS2%", String(cfg.pass2));
   page.replace("%MHOST%", String(cfg.mqttHost));
   page.replace("%MPORT%", String(cfg.mqttPort));
+  page.replace("%TLSV%",  cfg.tls ? "1" : "0");
   page.replace("%MUSER%", String(cfg.mqttUser));
   page.replace("%MPASS%", String(cfg.mqttPass));
   page.replace("%DID%",   String(cfg.deviceId));
@@ -1409,8 +1481,11 @@ void handleWifiPage() {
 }
 
 void handleWifiSave() {
-  netSaveConfig(server.arg("ssid"), server.arg("pass"), server.arg("mhost"),
-                (uint16_t)server.arg("mport").toInt(), server.arg("muser"),
+  netSaveConfig(server.arg("ssid"), server.arg("pass"),
+                server.arg("ssid2"), server.arg("pass2"),
+                server.arg("mhost"), (uint16_t)server.arg("mport").toInt(),
+                server.arg("tls") == "1",
+                server.arg("muser"),
                 server.arg("mpass"), server.arg("did"), server.arg("token"),
                 server.arg("prefix"));
   server.send(200, "text/html; charset=utf-8",

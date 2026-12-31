@@ -17,9 +17,20 @@ Thumbs.db
 
 # 本地私有配置（别把真实 WiFi 密码和 token 传上去）
 secrets.h
+.env
+.env.local
 deploy/mosquitto/passwd
 deploy/mosquitto/data/
 deploy/mosquitto/log/
+deploy/certs/
+
+# 服务端运行数据：账号库、设备库、遥测、JWT 密钥——绝对不能进仓库
+server/data/
+server/data-test/
+data/
+*.secret
+*.pem
+*.key
 
 # 日志与临时文件
 *.log
